@@ -11,7 +11,10 @@ license.workspace = true
 
 [features]
 default = ["compiler", "wasmbind", "gc", "host_env", "stdio"]
-host_env = []
+# host_env owns the ctypes/dynamic-loading deps: the `_ctypes` module (the only
+# user of libffi/libloading) is already cfg-gated on `host_env`, so the deps
+# should follow it instead of being pulled unconditionally for every consumer.
+host_env = ["dep:libffi", "dep:libloading"]
 stdio = []
 importlib = []
 encodings = ["importlib"]
@@ -104,8 +107,11 @@ errno = "0.3"
 widestring = { workspace = true }
 
 [target.'cfg(all(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "android"), not(any(target_env = "musl", target_env = "sgx"))))'.dependencies]
-libffi = { workspace = true, features = ["system"] }
-libloading = "0.9"
+# optional: only built when `host_env` is enabled (gates the `_ctypes` module).
+# Keeping these unconditional dragged libffi-sys into every build, and its MASM
+# Win64 trampoline can't be cross-compiled with cargo-xwin (no ml64.exe).
+libffi = { workspace = true, features = ["system"], optional = true }
+libloading = { version = "0.9", optional = true }
 
 [target.'cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))'.dependencies]
 num_cpus = "1.17.0"
